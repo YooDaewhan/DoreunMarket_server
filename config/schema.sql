@@ -1,0 +1,131 @@
+-- DoreunMarket 데이터베이스 테이블 생성 SQL
+-- MariaDB / MySQL
+
+CREATE DATABASE IF NOT EXISTS doreun_market
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_general_ci;
+
+USE doreun_market;
+
+-- 1. 사용자 테이블
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  email VARCHAR(100) NOT NULL UNIQUE,
+  password VARCHAR(255) NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  phone VARCHAR(20) DEFAULT NULL,
+  address VARCHAR(500) DEFAULT NULL,
+  address_detail VARCHAR(200) DEFAULT NULL,
+  zipcode VARCHAR(10) DEFAULT NULL,
+  role ENUM('user', 'admin') DEFAULT 'user',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 2. 상품 테이블
+CREATE TABLE IF NOT EXISTS products (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  description TEXT,
+  price INT NOT NULL DEFAULT 0,
+  category VARCHAR(100) NOT NULL,
+  subcategory VARCHAR(100) NOT NULL,
+  image VARCHAR(500) DEFAULT NULL,
+  stock INT DEFAULT 0,
+  status ENUM('active', 'soldout', 'deleted', 'pending') DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3. 댓글 테이블
+CREATE TABLE IF NOT EXISTS comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  product_id INT NOT NULL,
+  user_id INT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 4. 장바구니 테이블
+CREATE TABLE IF NOT EXISTS cart (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  product_id INT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 5. 주문 테이블
+CREATE TABLE IF NOT EXISTS orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id VARCHAR(100) NOT NULL UNIQUE,
+  user_id INT NOT NULL,
+  total_amount INT NOT NULL DEFAULT 0,
+  status ENUM('pending', 'paid', 'shipping', 'delivered', 'cancelled') DEFAULT 'pending',
+  payment_key VARCHAR(200) DEFAULT NULL,
+  payment_method VARCHAR(50) DEFAULT NULL,
+  address VARCHAR(500) DEFAULT NULL,
+  address_detail VARCHAR(200) DEFAULT NULL,
+  zipcode VARCHAR(10) DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 6. 주문 상세 테이블
+CREATE TABLE IF NOT EXISTS order_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id VARCHAR(100) NOT NULL,
+  product_id INT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  price INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 7. 결제 로그 테이블
+CREATE TABLE IF NOT EXISTS payment_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id VARCHAR(100) NOT NULL,
+  user_id INT NOT NULL,
+  payment_key VARCHAR(200) DEFAULT NULL,
+  amount INT NOT NULL DEFAULT 0,
+  status ENUM('ready', 'success', 'fail', 'cancelled') DEFAULT 'ready',
+  error_message TEXT DEFAULT NULL,
+  raw_response TEXT DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 8. 토큰 블랙리스트 (로그아웃)
+CREATE TABLE IF NOT EXISTS token_blacklist (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  token VARCHAR(500) NOT NULL,
+  expired_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 9. 카테고리 테이블 (단일 테이블, parent_id로 깊이 구분)
+-- parent_id = NULL  → 최상위 카테고리 (key_name, label, icon 사용)
+-- parent_id = 부모id → 서브카테고리   (label만 사용, key_name/icon은 NULL)
+CREATE TABLE IF NOT EXISTS categories (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  parent_id  INT          DEFAULT NULL,
+  key_name   VARCHAR(100) DEFAULT NULL,
+  label      VARCHAR(100) NOT NULL,
+  icon       VARCHAR(20)  DEFAULT NULL,
+  sort_order INT          DEFAULT 0,
+  created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
